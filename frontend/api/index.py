@@ -2317,8 +2317,11 @@ class GooseMandanteBody(BaseModel):
 
 
 class GooseSyncBody(BaseModel):
-    # from GooseApp incrementale: "latest" (default) o date/time "yyyy-mm-dd hh:mm:ss"
-    from_: Optional[str] = Field(default="latest", alias="from")
+    # Finestra di lettura GooseApp: vuoto = automatica (ultima sincronizzazione
+    # - 7 giorni, mai prima della data di inizio); "yyyy-mm-dd hh:mm:ss" esplicita.
+    from_: Optional[str] = Field(default=None, alias="from")
+    # True = rilegge tutto dalla data di inizio importazione
+    full: bool = False
     # SOLO admin/anteprima: record simulati per testare il mapping senza API live
     mock_records: Optional[List[dict]] = None
 
@@ -2572,7 +2575,7 @@ async def _goose_lookup(table: str) -> dict:
     return {str(_ci_get(r, "RECORD_ID") or "").strip(): r for r in rows if _ci_get(r, "RECORD_ID")}
 
 
-async def _process_goose_orders(records: list, cfg: dict, actor: dict) -> dict:
+async def _process_goose_orders(records: list, cfg: dict, actor: dict, meta: Optional[dict] = None) -> dict:
     """Associa ciascun ordine al cliente (per P.IVA) e alla sede, creando un
     evento 'order' con source='gooseapp'. Salta i duplicati (goose_order_id)."""
     if not cfg.get("field_piva"):
@@ -2607,6 +2610,20 @@ async def _process_goose_orders(records: list, cfg: dict, actor: dict) -> dict:
     not_sent, sent_unknown, sent_fields = 0, 0, set()
     from_date = _parse_goose_date(cfg.get("import_from_date"))
     details = []
+
+    # Documento più recente ricevuto (su TUTTI i record grezzi, prima dei filtri)
+    latest_dt, latest_num = None, ""
+    for rec in records:
+        d = _goose_record_date(rec, cfg.get("field_date") or "")
+        n = _clean_doc_number(rec.get(cfg.get("field_number"))) if cfg.get("field_number") else ""
+        if d and (latest_dt is None or _doc_sort_key({"created_at": d, "order_number": n})
+                  > _doc_sort_key({"created_at": latest_dt, "order_number": latest_num})):
+            latest_dt, latest_num = d, n
+    # Elaborazione dal più recente al più vecchio
+    records = sorted(records, key=lambda r: _doc_sort_key({
+        "created_at": _goose_record_date(r, cfg.get("field_date") or ""),
+        "order_number": _clean_doc_number(r.get(cfg.get("field_number"))) if cfg.get("field_number") else ""}),
+        reverse=True)
 
     for rec in records:
         dt = _goose_doc_type(rec, cfg) or "(vuoto)"
@@ -2721,6 +2738,11 @@ async def _process_goose_orders(records: list, cfg: dict, actor: dict) -> dict:
 
     summary = {
         "total": len(records),
+        "raw_received": len(records),
+        "api_total": (meta or {}).get("api_total", len(records)),
+        "from_used": (meta or {}).get("from_used"),
+        "latest_doc_date": iso(latest_dt) if latest_dt else None,
+        "latest_doc_number": latest_num or None,
         "imported": imported,
         "skipped_duplicates": skipped,
         "skipped_offers": offers,
@@ -2997,11 +3019,34 @@ async def goose_sync(body: GooseSyncBody = GooseSyncBody(), user=Depends(get_cur
     else:
         if not cfg.get("orders_table"):
             raise HTTPException(status_code=400, detail="Configura prima la tabella Ordini (orders_table).")
+        from_used = await _goose_sync_from(cfg, body)
         try:
-            records = await gooseapp.select(cfg["orders_table"], from_=body.from_ or "latest")
+            # NB: NON si usa più "latest": quel valore restituisce solo i record
+            # modificati dopo l'ULTIMA chiamata API (qualsiasi, anche di prova),
+            # per cui ordini già "consumati" non tornavano più (0 importati / 0 duplicati).
+            # Con una data esplicita GooseApp restituisce tutti i documenti
+            # inseriti/modificati da quel momento; i duplicati sono scartati per RECORD_ID.
+            records, api_total = await gooseapp.select_full(cfg["orders_table"], from_=from_used, imc=True)
         except gooseapp.GooseError as e:
             raise HTTPException(status_code=502, detail=str(e))
+        meta = {"from_used": from_used, "api_total": api_total}
+        return await _process_goose_orders(records, cfg, user, meta)
     return await _process_goose_orders(records, cfg, user)
+
+
+async def _goose_sync_from(cfg: dict, body: GooseSyncBody) -> str:
+    """Inizio finestra di lettura (yyyy-mm-dd hh:mm:ss, ora italiana)."""
+    if body.from_ and body.from_ != "latest":
+        return body.from_
+    start = _parse_goose_date(cfg.get("import_from_date")) or datetime(2025, 1, 1, tzinfo=timezone.utc)
+    start = start.astimezone(ROME).replace(hour=0, minute=0, second=0)
+    if not body.full:
+        doc = await db.goose_config.find_one({"id": "config"}, {"_id": 0, "last_sync_at": 1}) or {}
+        last = doc.get("last_sync_at")
+        if isinstance(last, datetime):
+            win = (_utc(last) - timedelta(days=7)).astimezone(ROME)
+            start = max(start, win)
+    return start.strftime("%Y-%m-%d %H:%M:%S")
 
 
 # ---------------------------------------------------------------------------

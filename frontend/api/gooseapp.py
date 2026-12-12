@@ -91,17 +91,36 @@ async def _call(service: str, payload: dict) -> dict:
     raise GooseError(code, err.get("description") or "Errore sconosciuto")
 
 
-async def select(table: str, from_: str = None, fields: str = None, filter_: dict = None) -> list:
-    """SELECT: restituisce la lista di record (result.data) di una tabella."""
+async def select_full(table: str, from_: str = None, fields: str = None,
+                      filter_: dict = None, imc: bool = None) -> tuple:
+    """SELECT: ritorna (record, totale dichiarato da GooseApp).
+    `from` = "latest" (solo modifiche dall'ultima chiamata) oppure
+    "yyyy-mm-dd hh:mm:ss" (record inseriti/modificati da quel momento).
+    `imc` = includi anche i record modificati dal nostro servizio API."""
     payload = {"table": table}
     if from_:
         payload["from"] = from_
+        if imc is not None:
+            payload["imc"] = imc
     if fields:
         payload["fields"] = fields
     if filter_:
         payload["filter"] = filter_
     result = await _call("select", payload)
-    return result.get("data", []) if isinstance(result, dict) else []
+    if not isinstance(result, dict):
+        return [], 0
+    data = result.get("data") or []
+    try:
+        total = int(result.get("total"))
+    except (TypeError, ValueError):
+        total = len(data)
+    return data, total
+
+
+async def select(table: str, from_: str = None, fields: str = None, filter_: dict = None) -> list:
+    """SELECT: restituisce la lista di record (result.data) di una tabella."""
+    data, _ = await select_full(table, from_=from_, fields=fields, filter_=filter_)
+    return data
 
 
 async def list_tables(with_structure: bool = False) -> dict:

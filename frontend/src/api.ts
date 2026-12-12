@@ -255,6 +255,11 @@ export type RecurrenceMembers = { company: string; period: string; groups: Recur
 // --- GooseApp (sincronizzazione ordini) ---
 export type GooseSyncResult = {
   total: number;
+  raw_received?: number;
+  api_total?: number;
+  from_used?: string | null;
+  latest_doc_date?: string | null;
+  latest_doc_number?: string | null;
   imported: number;
   skipped_duplicates: number;
   skipped_offers?: number;

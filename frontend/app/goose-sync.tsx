@@ -54,11 +54,11 @@ export default function GooseSyncScreen() {
   const config = cfg ?? configQuery.data ?? null;
   const setField = (k: keyof GooseConfig) => (v: string) => setCfg({ ...(config ?? {}), [k]: v });
 
-  async function sync() {
+  async function sync(full = false) {
     setBusy(true);
     setLastError(null);
     try {
-      const res = await apiPost<GooseStatus["last_result"]>("/goose/sync", {});
+      const res = await apiPost<GooseStatus["last_result"]>("/goose/sync", full ? { full: true } : {});
       toast(`Importati ${res?.imported ?? 0} ordini`, "success");
       statusQuery.refetch();
     } catch (e: any) {
@@ -180,10 +180,15 @@ export default function GooseSyncScreen() {
           )}
         </View>
 
-        <Pressable testID="goose-sync-btn" disabled={busy} onPress={sync} style={({ pressed }) => [styles.syncBtn, (pressed || busy) && { opacity: 0.85 }]}>
+        <Pressable testID="goose-sync-btn" disabled={busy} onPress={() => sync(false)} style={({ pressed }) => [styles.syncBtn, (pressed || busy) && { opacity: 0.85 }]}>
           <ArrowsClockwise size={20} color={colors.onBrand} weight="bold" />
           <AppText weight="bold" style={styles.syncText}>{busy ? "Sincronizzazione…" : "Sincronizza ora"}</AppText>
         </Pressable>
+        {isAdmin ? (
+          <Pressable testID="goose-sync-full-btn" disabled={busy} onPress={() => sync(true)} style={({ pressed }) => [styles.fullBtn, (pressed || busy) && { opacity: 0.7 }]}>
+            <AppText weight="semibold" style={styles.fullBtnText}>Rileggi tutto dalla data di inizio</AppText>
+          </Pressable>
+        ) : null}
 
         {lastError ? (
           <View testID="goose-error" style={styles.errorCard}>
@@ -199,6 +204,16 @@ export default function GooseSyncScreen() {
         {last ? (
           <View style={styles.card}>
             <AppText weight="bold" style={styles.cardTitle}>Esito ultima sincronizzazione</AppText>
+            <View style={styles.resRow}><AppText style={styles.resLabel}>Documenti ricevuti da GooseApp</AppText><AppText weight="bold" style={styles.resVal} testID="goose-res-raw">{last.raw_received ?? last.total ?? 0}</AppText></View>
+            <View style={styles.resRow}>
+              <AppText style={styles.resLabel}>Documento più recente ricevuto</AppText>
+              <AppText weight="bold" style={styles.resVal} testID="goose-res-latest">
+                {last.latest_doc_date ? `${new Date(last.latest_doc_date).toLocaleDateString("it-IT")}${last.latest_doc_number ? ` · N. ${last.latest_doc_number}` : ""}` : "—"}
+              </AppText>
+            </View>
+            {last.from_used ? (
+              <AppText style={styles.resLabel} testID="goose-res-from">Letti i documenti inseriti/modificati dal {last.from_used.slice(0, 10).split("-").reverse().join("/")}</AppText>
+            ) : null}
             <View style={styles.resRow}><AppText style={styles.resLabel}>Importati</AppText><AppText weight="bold" style={[styles.resVal, { color: colors.success }]}>{last.imported}</AppText></View>
             <View style={styles.resRow}><AppText style={styles.resLabel}>Duplicati saltati</AppText><AppText weight="bold" style={styles.resVal}>{last.skipped_duplicates}</AppText></View>
             <View style={styles.resRow}><AppText style={styles.resLabel}>Offerte/preventivi ignorati</AppText><AppText weight="bold" style={styles.resVal} testID="goose-res-offers">{last.skipped_offers ?? 0}</AppText></View>
@@ -356,6 +371,8 @@ const useStyles = makeStyles((c) => ({
   lastSync: { fontSize: 12, color: c.muted, marginTop: spacing.xs },
   syncBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, backgroundColor: c.brand, borderRadius: radius.md, minHeight: 52 },
   syncText: { fontSize: 16, color: c.onBrand },
+  fullBtn: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: c.brand, borderRadius: radius.md, minHeight: 44, marginTop: -spacing.sm },
+  fullBtnText: { fontSize: 14, color: c.brand },
   errorCard: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.error, borderRadius: radius.md, padding: spacing.md, gap: spacing.xs },
   errorHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   errorTitle: { fontSize: 14, color: c.error },
