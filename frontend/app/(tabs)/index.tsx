@@ -98,7 +98,7 @@ export default function Dashboard() {
   return (
     <View style={styles.root}>
       {/* Sticky top header */}
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
+      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <View style={styles.headerTop}>
           <View style={{ flex: 1 }}>
             <View style={styles.dateRow}>
@@ -115,24 +115,28 @@ export default function Dashboard() {
         <View style={styles.quickRow}>
           <Pressable testID="anagrafica-card" onPress={() => router.push("/anagrafica")} style={styles.quickCard}>
             <View style={styles.quickIcon}>
-              <Users size={22} color={colors.brand} weight="fill" />
+              <Users size={18} color={colors.brand} weight="fill" />
             </View>
-            <AppText weight="semibold" style={styles.quickTitle}>Anagrafica</AppText>
-            <AppText style={styles.quickSub}>Clienti</AppText>
+            <View style={{ flex: 1 }}>
+              <AppText weight="semibold" style={styles.quickTitle} numberOfLines={1}>Anagrafica</AppText>
+              <AppText style={styles.quickSub} numberOfLines={1}>Clienti</AppText>
+            </View>
           </Pressable>
           <Pressable testID="sospesi-card" onPress={() => router.push("/sospesi")} style={styles.quickCard}>
             <View style={styles.quickIconAlert}>
-              <WarningCircle size={22} color={colors.error} weight="fill" />
+              <WarningCircle size={18} color={colors.error} weight="fill" />
             </View>
-            <AppText weight="semibold" style={styles.quickTitle}>Promemoria Sospesi</AppText>
-            <AppText style={[styles.quickSub, (susOverdue + susSoon) > 0 && { color: colors.error }]}>
-              {(susOverdue + susSoon) === 0
-                ? "Nessuno in scadenza"
-                : [
-                    susOverdue > 0 ? `${susOverdue} da incassare` : null,
-                    susSoon > 0 ? `${susSoon} in scadenza` : null,
-                  ].filter(Boolean).join(" · ")}
-            </AppText>
+            <View style={{ flex: 1 }}>
+              <AppText weight="semibold" style={styles.quickTitle} numberOfLines={1}>Promemoria Sospesi</AppText>
+              <AppText style={[styles.quickSub, (susOverdue + susSoon) > 0 && { color: colors.error }]} numberOfLines={2}>
+                {(susOverdue + susSoon) === 0
+                  ? "Nessuno in scadenza"
+                  : [
+                      susOverdue > 0 ? `${susOverdue} da incassare` : null,
+                      susSoon > 0 ? `${susSoon} in scadenza` : null,
+                    ].filter(Boolean).join(" · ")}
+              </AppText>
+            </View>
           </Pressable>
         </View>
 
@@ -147,7 +151,7 @@ export default function Dashboard() {
         ) : null}
         <Pressable testID="select-giro-card" onPress={() => router.push("/select-giro")} style={styles.giroCard}>
           <View style={styles.giroIcon}>
-            <MapTrifold size={26} color={colors.onBrand} weight="fill" />
+            <MapTrifold size={20} color={colors.onBrand} weight="fill" />
           </View>
           <View style={{ flex: 1 }}>
             {selectedGiro ? (
@@ -290,40 +294,44 @@ const useStyles = makeStyles((c) => ({
   header: {
     backgroundColor: c.surface,
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: c.border,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
   headerTop: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  quickRow: { flexDirection: "row", gap: spacing.md },
+  quickRow: { flexDirection: "row", gap: spacing.sm },
   gooseBtn: {
     flexDirection: "row", alignItems: "center", gap: spacing.sm,
     backgroundColor: c.brandSecondary, borderWidth: 1, borderColor: c.brand,
-    borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.md,
-    marginTop: spacing.md,
+    borderRadius: radius.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md,
+    minHeight: 40,
   },
-  gooseBtnText: { flex: 1, fontSize: 14, color: c.brand },
+  gooseBtnText: { flex: 1, fontSize: 13, color: c.brand },
   quickCard: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
     backgroundColor: c.surfaceSecondary,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: radius.md,
-    padding: spacing.md,
-    gap: 2,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    minHeight: 48,
   },
   quickIcon: {
-    width: 40, height: 40, borderRadius: radius.md, backgroundColor: c.brandSecondary,
-    alignItems: "center", justifyContent: "center", marginBottom: spacing.xs,
+    width: 26, height: 26, borderRadius: radius.sm, backgroundColor: c.brandSecondary,
+    alignItems: "center", justifyContent: "center",
   },
   quickIconAlert: {
-    width: 40, height: 40, borderRadius: radius.md, backgroundColor: c.surfaceTertiary,
-    alignItems: "center", justifyContent: "center", marginBottom: spacing.xs,
+    width: 26, height: 26, borderRadius: radius.sm, backgroundColor: c.surfaceTertiary,
+    alignItems: "center", justifyContent: "center",
   },
-  quickTitle: { fontSize: 15, color: c.onSurface },
-  quickSub: { fontSize: 12, color: c.muted },
-  blockLabel: { fontSize: 12, color: c.onSurfaceTertiary, letterSpacing: 0.5, marginTop: spacing.xs },
+  quickTitle: { fontSize: 12, color: c.onSurface },
+  quickSub: { fontSize: 11, color: c.muted },
+  blockLabel: { fontSize: 11, color: c.onSurfaceTertiary, letterSpacing: 0.5 },
   searchField: {
     flexDirection: "row",
     alignItems: "center",
@@ -333,15 +341,15 @@ const useStyles = makeStyles((c) => ({
     borderColor: c.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    height: 46,
+    height: 40,
   },
-  searchInput: { flex: 1, fontFamily: "PlusJakarta-Medium", fontSize: 15, color: c.onSurface, paddingVertical: 0 },
+  searchInput: { flex: 1, fontFamily: "PlusJakarta-Medium", fontSize: 14, color: c.onSurface, paddingVertical: 0 },
   dateRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  date: { fontSize: 13, color: c.muted },
-  hello: { fontSize: 22, color: c.onSurface, marginTop: 2 },
+  date: { fontSize: 12, color: c.muted },
+  hello: { fontSize: 20, color: c.onSurface },
   plusBtn: {
-    width: 46,
-    height: 46,
+    width: 44,
+    height: 44,
     borderRadius: radius.md,
     backgroundColor: c.brand,
     alignItems: "center",
@@ -350,23 +358,24 @@ const useStyles = makeStyles((c) => ({
   giroCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
+    gap: spacing.sm,
     backgroundColor: c.brand,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    minHeight: 76,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 52,
   },
   giroIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: radius.md,
+    width: 34,
+    height: 34,
+    borderRadius: radius.sm,
     backgroundColor: "rgba(255,255,255,0.18)",
     alignItems: "center",
     justifyContent: "center",
   },
-  giroLabel: { fontSize: 11, color: "rgba(255,255,255,0.75)", letterSpacing: 0.5 },
-  giroName: { fontSize: 18, color: c.onBrand, marginTop: 2 },
-  giroNameEmpty: { fontSize: 17, color: c.onBrand, letterSpacing: 0.3 },
+  giroLabel: { fontSize: 10, color: "rgba(255,255,255,0.75)", letterSpacing: 0.5 },
+  giroName: { fontSize: 16, color: c.onBrand },
+  giroNameEmpty: { fontSize: 15, color: c.onBrand, letterSpacing: 0.3 },
   sectionHeader: {
     flexDirection: "row",
     alignItems: "center",

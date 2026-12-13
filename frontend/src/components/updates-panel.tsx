@@ -99,11 +99,12 @@ export function UpdatesPanel({ isAdmin }: { isAdmin: boolean }) {
     <View style={styles.wrap}>
       {/* ULTIMO AGGIORNAMENTO */}
       <View style={styles.lastCard}>
-        <AppText weight="bold" style={styles.lastHeading}>ULTIMO AGGIORNAMENTO</AppText>
+        <View style={styles.lastHeadRow}>
+          <AppText weight="bold" style={styles.lastHeading}>ULTIMO AGGIORNAMENTO</AppText>
+          {last ? <AppText weight="semibold" style={styles.lastDate} numberOfLines={1}>{longDate(last.created_at)}</AppText> : null}
+        </View>
         {last ? (
           <>
-            <AppText weight="semibold" style={styles.lastDate}>{longDate(last.created_at)}</AppText>
-            <AppText style={styles.lastActivityLabel}>Ultima attività:</AppText>
             <AppText weight="semibold" style={styles.lastActivity} numberOfLines={2}>
               {last.type_label} – {last.client_ragione_sociale}{last.site_label ? ` (Sede: ${last.site_label})` : ""}{last.context ? ` – ${last.context}` : ""}
             </AppText>
@@ -179,24 +180,26 @@ export function UpdatesPanel({ isAdmin }: { isAdmin: boolean }) {
 }
 
 const useStyles = makeStyles((c) => ({
-  wrap: { gap: spacing.md, marginBottom: spacing.sm },
+  wrap: { gap: spacing.sm, marginBottom: spacing.sm },
   lastCard: {
     backgroundColor: c.brandSecondary,
     borderRadius: radius.md,
-    padding: spacing.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     gap: 2,
   },
-  lastHeading: { fontSize: 12, color: c.onBrandSecondary, letterSpacing: 0.5 },
-  lastDate: { fontSize: 16, color: c.onBrandSecondary, marginTop: 2 },
-  lastActivityLabel: { fontSize: 12, color: c.onBrandSecondary, marginTop: spacing.xs, opacity: 0.8 },
-  lastActivity: { fontSize: 14, color: c.onBrandSecondary },
-  lastAccess: { fontSize: 11, color: c.onBrandSecondary, opacity: 0.75, marginTop: spacing.sm },
+  lastHeadRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
+  lastHeading: { fontSize: 11, color: c.onBrandSecondary, letterSpacing: 0.5 },
+  lastDate: { fontSize: 12, color: c.onBrandSecondary, flexShrink: 1 },
+  lastActivity: { fontSize: 13, color: c.onBrandSecondary },
+  lastAccess: { fontSize: 10, color: c.onBrandSecondary, opacity: 0.75 },
   updatesCard: {
     backgroundColor: c.surface,
     borderWidth: 1,
     borderColor: c.border,
     borderRadius: radius.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     gap: spacing.sm,
   },
   updatesHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FlatList, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { DotsSixVertical, MapTrifold, Plus, X } from "phosphor-react-native";
+import { ArrowDown, ArrowUp, MapPin, MapTrifold, Plus, X } from "phosphor-react-native";
 
 import { apiGet, apiPost, Giro } from "@/src/api";
 import { AppText, Button, Loading } from "@/src/components/ui";
@@ -28,6 +28,38 @@ export default function GiriScreen() {
       setAdding(false);
       setName("");
       toast("Giro creato", "success");
+    },
+    onError: (e: any) => toast(e?.detail || "Errore", "error"),
+  });
+
+  // Ordine locale (aggiornato subito) e salvato nel database a ogni spostamento
+  const [list, setList] = useState<Giro[]>([]);
+  useEffect(() => {
+    if (query.data) setList(query.data);
+  }, [query.data]);
+
+  async function move(index: number, dir: -1 | 1) {
+    const to = index + dir;
+    if (to < 0 || to >= list.length) return;
+    const next = [...list];
+    [next[index], next[to]] = [next[to], next[index]];
+    setList(next);
+    try {
+      await apiPost("/giri/reorder", { ids: next.map((g) => g.id) });
+      qc.setQueryData(["giri"], next);
+    } catch (e: any) {
+      toast(e?.detail || "Ordine non salvato", "error");
+      query.refetch();
+    }
+  }
+
+  const moveLido = useMutation({
+    mutationFn: () => apiPost<{ moved: number; total: number; created: boolean; giro_name: string }>(
+      "/giri/move-locality", { name: "Catanzaro lido" }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ["giri"] });
+      qc.invalidateQueries({ queryKey: ["clients"] });
+      toast(`${r.created ? "Giro creato. " : ""}${r.moved} clienti spostati in "${r.giro_name}" (totale ${r.total})`, "success");
     },
     onError: (e: any) => toast(e?.detail || "Errore", "error"),
   });
@@ -61,16 +93,28 @@ export default function GiriScreen() {
             />
           </View>
         ) : null}
+        <Pressable
+          testID="move-catanzaro-lido-btn"
+          disabled={moveLido.isPending}
+          onPress={() => moveLido.mutate()}
+          style={({ pressed }) => [styles.lidoBtn, (pressed || moveLido.isPending) && { opacity: 0.7 }]}
+        >
+          <MapPin size={16} color={colors.brand} weight="fill" />
+          <AppText weight="semibold" style={styles.lidoText}>
+            {moveLido.isPending ? "Spostamento…" : "Sposta clienti in \"Catanzaro lido\""}
+          </AppText>
+        </Pressable>
       </View>
 
       {query.isLoading ? (
         <Loading />
       ) : (
         <FlatList
-          data={query.data ?? []}
+          data={list}
           keyExtractor={(g) => g.id}
           contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm, paddingBottom: insets.bottom + spacing.xl }}
-          renderItem={({ item }) => (
+          renderItem={({ item, index }) => (
+            <View style={styles.rowWrap}>
             <Pressable
               testID={`giro-manage-${item.id}`}
               onPress={() => router.push(`/giro/${item.id}`)}
@@ -81,10 +125,30 @@ export default function GiriScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <AppText weight="semibold" style={styles.name} numberOfLines={1}>{item.name}</AppText>
-                <AppText style={styles.meta}>{item.client_count ?? 0} clienti · tocca per modificare l&apos;ordine</AppText>
+                <AppText style={styles.meta}>{item.client_count ?? 0} clienti · tocca per aprire</AppText>
               </View>
-              <DotsSixVertical size={22} color={colors.muted} weight="bold" />
             </Pressable>
+            <View style={styles.arrows}>
+              <Pressable
+                testID={`giro-up-${item.id}`}
+                disabled={index === 0}
+                onPress={() => move(index, -1)}
+                hitSlop={4}
+                style={[styles.arrowBtn, index === 0 && { opacity: 0.3 }]}
+              >
+                <ArrowUp size={18} color={colors.brand} weight="bold" />
+              </Pressable>
+              <Pressable
+                testID={`giro-down-${item.id}`}
+                disabled={index === list.length - 1}
+                onPress={() => move(index, 1)}
+                hitSlop={4}
+                style={[styles.arrowBtn, index === list.length - 1 && { opacity: 0.3 }]}
+              >
+                <ArrowDown size={18} color={colors.brand} weight="bold" />
+              </Pressable>
+            </View>
+            </View>
           )}
         />
       )}
@@ -108,7 +172,20 @@ const useStyles = makeStyles((c) => ({
     borderRadius: radius.md, paddingHorizontal: spacing.md, minHeight: 52,
     fontFamily: "PlusJakarta-Medium", fontSize: 16, color: c.onSurface,
   },
+  lidoBtn: {
+    flexDirection: "row", alignItems: "center", gap: spacing.sm, alignSelf: "flex-start",
+    borderWidth: 1, borderColor: c.brand, borderRadius: radius.md,
+    paddingHorizontal: spacing.md, minHeight: 40, marginTop: spacing.sm,
+  },
+  lidoText: { fontSize: 13, color: c.brand },
+  rowWrap: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  arrows: { gap: 4 },
+  arrowBtn: {
+    width: 44, height: 32, borderRadius: radius.sm, borderWidth: 1, borderColor: c.border,
+    backgroundColor: c.surface, alignItems: "center", justifyContent: "center",
+  },
   row: {
+    flex: 1,
     flexDirection: "row", alignItems: "center", gap: spacing.md,
     backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
     borderRadius: radius.md, padding: spacing.md, minHeight: 68,

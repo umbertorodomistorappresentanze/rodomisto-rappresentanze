@@ -1032,6 +1032,57 @@ async def create_giro(body: GiroCreate, user=Depends(get_current_user)):
     return doc
 
 
+class GiriReorderBody(BaseModel):
+    ids: List[str]
+
+
+@api.post("/giri/reorder")
+async def reorder_giri(body: GiriReorderBody, user=Depends(get_current_user)):
+    """Salva l'ordine dei giri (posizione = indice nella lista ricevuta)."""
+    giri = {g["id"]: g async for g in db.giri.find({"id": {"$in": body.ids}}, {"_id": 0})}
+    n = 0
+    for i, gid in enumerate(body.ids):
+        g = giri.get(gid)
+        if g and _can_edit_giro(user, g):
+            await db.giri.update_one({"id": gid}, {"$set": {"order": i}})
+            n += 1
+    return {"ok": True, "updated": n}
+
+
+class GiroMoveLocalityBody(BaseModel):
+    name: str = "Catanzaro lido"
+
+
+@api.post("/giri/move-locality")
+async def move_locality_to_giro(body: GiroMoveLocalityBody, user=Depends(get_current_user)):
+    """Trova (o crea) il giro con il nome esatto indicato e vi sposta tutti i
+    clienti la cui zona / località / indirizzo contiene quel nome."""
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Nome giro obbligatorio")
+    owner = "andrea" if user["username"] == "andrea" else user["username"]
+    agent_q = {"agent": "andrea"} if owner == "andrea" else {"agent": {"$ne": "andrea"}}
+    giro = await db.giri.find_one({**agent_q, "active": True,
+                                   "name": {"$regex": f"^{re.escape(name)}$", "$options": "i"}}, {"_id": 0})
+    created = False
+    if not giro:
+        last = await db.giri.find_one(agent_q, {"_id": 0}, sort=[("order", -1)])
+        giro = {"id": str(uuid.uuid4()), "name": name, "localities": [name],
+                "order": (last["order"] + 1) if last else 0, "active": True,
+                "agent": owner, "created_at": now_utc()}
+        await db.giri.insert_one(dict(giro))
+        created = True
+    words = [re.escape(w) for w in name.split()]
+    rx = {"$regex": r"\b" + r"[\s\-]*".join(words) + r"\b", "$options": "i"}
+    fields = ("zona", "citta", "indirizzo", "extra.descrizione_zona", "extra.zona", "extra.localita")
+    q = {"deleted_at": None, "giro_id": {"$ne": giro["id"]}, **agent_q,
+         "$or": [{f: rx} for f in fields]}
+    res = await db.clients.update_many(q, {"$set": {"giro_id": giro["id"], "position": 999}})
+    total = await db.clients.count_documents({"giro_id": giro["id"], "deleted_at": None})
+    return {"giro_id": giro["id"], "giro_name": giro["name"], "created": created,
+            "moved": res.modified_count, "total": total}
+
+
 @api.put("/giri/{giro_id}")
 async def update_giro(giro_id: str, body: GiroUpdate, user=Depends(get_current_user)):
     giro = await db.giri.find_one({"id": giro_id}, {"_id": 0})
