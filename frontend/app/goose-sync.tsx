@@ -10,6 +10,7 @@ import { useAuth } from "@/src/auth";
 import { AppText, Button, Loading } from "@/src/components/ui";
 import { useToast } from "@/src/components/toast";
 import { GooseMandanti } from "@/src/components/goose-mandanti";
+import { GooseResultRow } from "@/src/components/goose-result-row";
 import { makeStyles, radius, spacing, useTheme } from "@/src/theme";
 
 const ASSIGN_LABELS: Record<string, string> = {
@@ -214,11 +215,11 @@ export default function GooseSyncScreen() {
             {last.from_used ? (
               <AppText style={styles.resLabel} testID="goose-res-from">Letti i documenti inseriti/modificati dal {last.from_used.slice(0, 10).split("-").reverse().join("/")}</AppText>
             ) : null}
-            <View style={styles.resRow}><AppText style={styles.resLabel}>Importati</AppText><AppText weight="bold" style={[styles.resVal, { color: colors.success }]}>{last.imported}</AppText></View>
-            <View style={styles.resRow}><AppText style={styles.resLabel}>Duplicati saltati</AppText><AppText weight="bold" style={styles.resVal}>{last.skipped_duplicates}</AppText></View>
+            <GooseResultRow testID="goose-res-imported" label="Importati" value={last.imported} items={last.lists?.imported} valueColor={colors.success} />
+            <GooseResultRow testID="goose-res-dups" label="Duplicati saltati" value={last.skipped_duplicates} items={last.lists?.duplicates} />
             <View style={styles.resRow}><AppText style={styles.resLabel}>Offerte/preventivi ignorati</AppText><AppText weight="bold" style={styles.resVal} testID="goose-res-offers">{last.skipped_offers ?? 0}</AppText></View>
             <View style={styles.resRow}><AppText style={styles.resLabel}>Ordini precedenti alla data di inizio</AppText><AppText weight="bold" style={styles.resVal} testID="goose-res-old">{last.skipped_before_date ?? 0}</AppText></View>
-            <View style={styles.resRow}><AppText style={styles.resLabel}>Non ancora inviati (bozze)</AppText><AppText weight="bold" style={styles.resVal} testID="goose-res-notsent">{last.skipped_not_sent ?? 0}</AppText></View>
+            <GooseResultRow testID="goose-res-notsent" label="Non ancora inviati (bozze)" value={last.skipped_not_sent ?? 0} items={last.lists?.not_sent} />
             {last.sent_field ? (
               <AppText style={styles.resLabel}>Campo invio usato: {last.sent_field}</AppText>
             ) : null}
@@ -232,16 +233,8 @@ export default function GooseSyncScreen() {
                 Tipi documento trovati: {Object.entries(last.doc_types).map(([k, v]) => `${k} (${v})`).join(", ")}
               </AppText>
             ) : null}
-            <View style={styles.resRow}><AppText style={styles.resLabel}>Non associati (P.IVA)</AppText><AppText weight="bold" style={[styles.resVal, { color: last.unmatched.length ? colors.warning : colors.onSurface }]}>{last.unmatched.length}</AppText></View>
+            <GooseResultRow testID="goose-res-unmatched" label="Non associati (P.IVA)" value={last.unmatched.length} items={last.lists?.unmatched} valueColor={last.unmatched.length ? colors.warning : undefined} />
             <View style={styles.resRow}><AppText style={styles.resLabel}>Errori</AppText><AppText weight="bold" style={[styles.resVal, { color: last.errors.length ? colors.error : colors.onSurface }]}>{last.errors.length}</AppText></View>
-            {last.unmatched.length > 0 ? (
-              <View style={styles.subList}>
-                <AppText weight="semibold" style={styles.subTitle}>P.IVA non in anagrafica:</AppText>
-                {last.unmatched.slice(0, 20).map((u, i) => (
-                  <AppText key={i} style={styles.subItem}>• {u.partita_iva || "(vuota)"} — ordine {u.order_id}</AppText>
-                ))}
-              </View>
-            ) : null}
           </View>
         ) : null}
 
@@ -380,9 +373,6 @@ const useStyles = makeStyles((c) => ({
   resRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   resLabel: { fontSize: 14, color: c.onSurfaceTertiary },
   resVal: { fontSize: 16, color: c.onSurface },
-  subList: { marginTop: spacing.xs, gap: 2 },
-  subTitle: { fontSize: 13, color: c.onSurface },
-  subItem: { fontSize: 12, color: c.muted },
   configHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   hint: { fontSize: 12, color: c.muted, lineHeight: 18 },
   cfgLabel: { fontSize: 13, color: c.onSurfaceTertiary, marginBottom: spacing.xs },

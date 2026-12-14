@@ -2661,6 +2661,25 @@ async def _process_goose_orders(records: list, cfg: dict, actor: dict, meta: Opt
     not_sent, sent_unknown, sent_fields = 0, 0, set()
     from_date = _parse_goose_date(cfg.get("import_from_date"))
     details = []
+    # Elenco sintetico per categoria (Data, N. documento, Cliente, Mandante)
+    lists = {"imported": [], "duplicates": [], "not_sent": [], "unmatched": []}
+
+    async def _brief(kind: str, rec: dict, cli: Optional[dict] = None, company_name: Optional[str] = None):
+        if len(lists[kind]) >= 300:
+            return
+        if company_name is None:
+            code = str(rec.get(cfg.get("field_company") or "") or "").strip()
+            _, company_name = await _resolve_mandante(code, man_map, man_lookup, comp_map, comp_by_id, companies)
+            company_name = company_name or (code or None)
+        d = _goose_record_date(rec, cfg.get("field_date") or "")
+        cli = cli or piva_map.get(_norm_piva(rec.get(cfg.get("field_piva") or "")))
+        lists[kind].append({
+            "date": iso(d) if d else None,
+            "number": (_clean_doc_number(rec.get(cfg.get("field_number"))) if cfg.get("field_number") else "") or None,
+            "client": (cli or {}).get("ragione_sociale")
+                      or f"P.IVA {_norm_piva(rec.get(cfg.get('field_piva') or '')) or '—'}",
+            "company": company_name,
+        })
 
     # Documento più recente ricevuto (su TUTTI i record grezzi, prima dei filtri)
     latest_dt, latest_num = None, ""
@@ -2689,6 +2708,7 @@ async def _process_goose_orders(records: list, cfg: dict, actor: dict, meta: Opt
         elif not _goose_is_sent(rec.get(sent_field)):
             # Solo digitato/salvato in bozza su GooseApp: verrà importato dopo l'invio
             not_sent += 1
+            await _brief("not_sent", rec)
             continue
         else:
             sent_fields.add(str(sent_field))
@@ -2705,10 +2725,12 @@ async def _process_goose_orders(records: list, cfg: dict, actor: dict, meta: Opt
                 dup = await db.events.find_one({"goose_order_id": oid})
                 if dup:
                     skipped += 1
+                    await _brief("duplicates", rec, company_name=dup.get("company_name"))
                     continue
             cli = piva_map.get(piva)
             if not cli:
                 unmatched.append({"order_id": oid, "partita_iva": piva, "reason": "P.IVA non trovata in anagrafica"})
+                await _brief("unmatched", rec)
                 continue
             # un agente importa solo gli ordini dei propri clienti
             if not is_admin and cli.get("agent") != actor["username"]:
@@ -2777,9 +2799,11 @@ async def _process_goose_orders(records: list, cfg: dict, actor: dict, meta: Opt
                     "ship_label": twin.get("ship_label") or ship_label or None,
                     "goose_record": doc["goose_record"]}})
                 skipped += 1
+                await _brief("duplicates", rec, cli, company_name)
                 continue
             await db.events.insert_one(doc)
             imported += 1
+            await _brief("imported", rec, cli, company_name)
             details.append({"order_id": oid, "client": cli.get("ragione_sociale"),
                             "site": site["site_nominativo"] or "Sede principale",
                             "site_matched": site["matched"]})
@@ -2805,6 +2829,7 @@ async def _process_goose_orders(records: list, cfg: dict, actor: dict, meta: Opt
         "unmatched": unmatched,
         "errors": errors,
         "details": details,
+        "lists": lists,
         "synced_at": iso(now_utc()),
     }
     await db.goose_config.update_one(

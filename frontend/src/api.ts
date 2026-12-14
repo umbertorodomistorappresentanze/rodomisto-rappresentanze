@@ -253,6 +253,7 @@ export type RecurrenceMembers = { company: string; period: string; groups: Recur
 
 
 // --- GooseApp (sincronizzazione ordini) ---
+export type GooseBriefOrder = { date: string | null; number: string | null; client: string; company: string | null };
 export type GooseSyncResult = {
   total: number;
   raw_received?: number;
@@ -271,6 +272,7 @@ export type GooseSyncResult = {
   unmatched: { order_id: string; partita_iva: string; reason: string }[];
   errors: { order_id: string; error: string }[];
   details: { order_id: string; client: string; site: string; site_matched: boolean }[];
+  lists?: Record<"imported" | "duplicates" | "not_sent" | "unmatched", GooseBriefOrder[]>;
   synced_at: string;
 };
 export type GooseStatus = {
